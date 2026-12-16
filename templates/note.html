@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ note.title }}</h1>
-<p>{{ note.body }}</p>
+{# VULNERABLE (CWE-79 stored XSS): "| safe" turns off Jinja's auto-escaping,
+   so any HTML or <script> saved in a note runs in the reader's browser.
+   The fixed version on `main` removes "| safe" and adds a CSP header. #}
+<p>{{ note.body | safe }}</p>
 <a href="{{ url_for('notes') }}">Back to notes</a>
 {% endblock %}
