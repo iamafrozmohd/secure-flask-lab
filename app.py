@@ -90,12 +90,14 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    # Session 2 makes a vulnerable version of this on the `vulnerable` branch.
+    # VULNERABLE (CWE-89 SQL injection): the username is pasted straight into
+    # the SQL string, so an attacker can change what the query does.
+    # The fixed version on `main` uses a ? placeholder instead.
     error = None
     if request.method == "POST":
-        user = get_db().execute(
-            "SELECT * FROM users WHERE username = ?", (request.form["username"],)
-        ).fetchone()
+        username = request.form["username"]
+        query = f"SELECT * FROM users WHERE username = '{username}'"
+        user = get_db().execute(query).fetchone()
         if user and check_password_hash(user["password_hash"], request.form["password"]):
             session.clear()
             session["user_id"] = user["id"]
