@@ -1,2 +1,43 @@
 # secure-flask-lab
-Deliberately vulnerable Flask app (OWASP Top 10): each bug found, exploited locally, fixed and proven with tests and CI scans. For local lab use only.
+
+A small Flask notes app built to practice application security. Each session adds one OWASP Top 10 bug on the `vulnerable` branch, exploits it **locally**, then fixes it on `main` with a test that proves the fix.
+
+> ⚠️ **Local lab only.** The `vulnerable` branch contains intentionally insecure code. Run it only on your own machine (`127.0.0.1`). Never deploy it or expose it to a network.
+
+## Features
+
+- Register, log in and log out (passwords hashed with Werkzeug)
+- Create and view private notes (SQLite)
+- "Fetch a URL" page (the SSRF target for a later session)
+
+## Run it locally
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+Open http://127.0.0.1:5000/register
+
+## Run it with Docker
+
+```bash
+docker build -t secure-flask-lab .
+docker run --rm -p 127.0.0.1:5000:5000 secure-flask-lab
+```
+
+## Bug tracker
+
+| # | Bug | OWASP 2025 category | CWE | Status |
+|---|-----|---------------------|-----|--------|
+| 1 | SQL injection in login | A05 Injection | CWE-89 | Planned |
+| 2 | Stored XSS in notes | A05 Injection | CWE-79 | Planned |
+| 3 | IDOR on notes | A01 Broken Access Control | CWE-639 | Planned |
+| 4 | SSRF in URL fetch | A01 Broken Access Control | CWE-918 | Planned |
+| 5 | Hardcoded secret key | A04 Cryptographic Failures | CWE-798 | Planned |
+
+## License
+
+MIT

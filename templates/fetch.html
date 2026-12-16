@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Fetch a URL</h1>
+<form method="post">
+  <label>URL <input name="url" placeholder="https://example.com" required></label>
+  <button type="submit">Fetch</button>
+</form>
+{% if result %}<h2>Response (first 2,000 characters)</h2><pre>{{ result }}</pre>{% endif %}
+{% endblock %}
