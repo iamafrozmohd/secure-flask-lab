@@ -32,7 +32,7 @@ docker run --rm -p 127.0.0.1:5000:5000 secure-flask-lab
 
 | # | Bug | OWASP 2025 category | CWE | Status |
 |---|-----|---------------------|-----|--------|
-| 1 | SQL injection in login | A05 Injection | CWE-89 | Planned |
+| 1 | [SQL injection in login](docs/01-sql-injection.md) | A05 Injection | CWE-89 | ✅ Fixed + tested |
 | 2 | Stored XSS in notes | A05 Injection | CWE-79 | Planned |
 | 3 | IDOR on notes | A01 Broken Access Control | CWE-639 | Planned |
 | 4 | SSRF in URL fetch | A01 Broken Access Control | CWE-918 | Planned |
