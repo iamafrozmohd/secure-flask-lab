@@ -1,17 +1,22 @@
 """secure-flask-lab: a small notes app used to practice finding and fixing
 OWASP Top 10 bugs. Run it only on your own machine."""
 
+import ipaddress
 import os
+import socket
 import sqlite3
 from functools import wraps
+from urllib.parse import urlparse
 
 import requests
 from flask import Flask, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-# Read the secret key from the environment. If it's missing, use a random
-# one for this run (logins reset when the app restarts).
+# FIXED (CWE-798): the key that signs session cookies is never written in the
+# code. It comes from the SECRET_KEY environment variable. If it isn't set, a
+# random key is made for this run (logins reset on restart, which is fine for
+# a local lab and safer than any fixed default).
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
 DATABASE = os.environ.get("DATABASE", "lab.db")
 
@@ -176,18 +181,59 @@ def view_note(note_id):
 
 # ---------- Fetch a URL ----------
 
+ALLOWED_SCHEMES = {"http", "https"}
+
+
+def check_url(url):
+    """Return None if the URL is safe to fetch, or a reason why it isn't.
+
+    FIXED (CWE-918 SSRF):
+    - only http and https (no file://, gopher://, ftp://)
+    - resolve the hostname and reject it if ANY address it points to is not a
+      public internet address: loopback (127.0.0.0/8, ::1), private
+      (10/8, 172.16/12, 192.168/16), link-local (169.254/16, the cloud
+      metadata address), carrier-grade NAT, multicast, reserved, 0.0.0.0
+    - this also catches tricks like http://localhost, http://2130706433
+      (decimal for 127.0.0.1), [::ffff:127.0.0.1] and DNS names that point
+      at internal addresses
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ALLOWED_SCHEMES or not parsed.hostname:
+        return "Only http:// and https:// URLs are allowed."
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, port, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        return "Could not resolve that host."
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if not ip.is_global or ip.is_multicast:
+            return "That address is not allowed."
+    return None
+
+
 @app.route("/fetch", methods=["GET", "POST"])
 @login_required
 def fetch():
-    # WARNING: this has no URL restrictions yet. It can reach internal
-    # addresses (SSRF). Session 5 adds an allowlist and blocks private IPs.
     result = error = None
     if request.method == "POST":
-        try:
-            resp = requests.get(request.form["url"], timeout=5)
-            result = resp.text[:2000]
-        except requests.RequestException as exc:
-            error = f"Could not fetch that URL: {exc}"
+        url = request.form["url"].strip()
+        error = check_url(url)
+        if error is None:
+            try:
+                # allow_redirects=False: a public URL could otherwise redirect
+                # the server to http://127.0.0.1 or 169.254.169.254.
+                resp = requests.get(url, timeout=5, allow_redirects=False)
+                if resp.is_redirect:
+                    error = "Redirects are not followed."
+                else:
+                    result = resp.text[:2000]
+            except requests.RequestException:
+                # Generic message: detailed errors ("connection refused")
+                # would let an attacker map which ports are open.
+                error = "Could not fetch that URL."
     return render_template("fetch.html", result=result, error=error)
 
 

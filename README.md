@@ -8,7 +8,7 @@ A small Flask notes app built to practice application security. Each session add
 
 - Register, log in and log out (passwords hashed with Werkzeug)
 - Create and view private notes (SQLite)
-- "Fetch a URL" page (the SSRF target for a later session)
+- "Fetch a URL" page, hardened against SSRF
 
 ## Run it locally
 
@@ -35,8 +35,8 @@ docker run --rm -p 127.0.0.1:5000:5000 secure-flask-lab
 | 1 | [SQL injection in login](docs/01-sql-injection.md) | A05 Injection | CWE-89 | ✅ Fixed + tested |
 | 2 | [Stored XSS in notes](docs/02-stored-xss.md) | A05 Injection | CWE-79 | ✅ Fixed + tested |
 | 3 | [IDOR on notes](docs/03-idor.md) | A01 Broken Access Control | CWE-639 | ✅ Fixed + tested |
-| 4 | SSRF in URL fetch | A01 Broken Access Control | CWE-918 | Planned |
-| 5 | Hardcoded secret key | A04 Cryptographic Failures | CWE-798 | Planned |
+| 4 | [SSRF in URL fetch](docs/04-ssrf.md) | A01 Broken Access Control | CWE-918 | ✅ Fixed + tested |
+| 5 | [Hardcoded secret key](docs/05-hardcoded-secret.md) | A04 Cryptographic Failures | CWE-798 | ✅ Fixed + tested |
 
 ## License
 
