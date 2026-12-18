@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Unit tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -v
+
+  semgrep:
+    # Scan BOTH branches so the job summary shows findings before (vulnerable)
+    # and after (main) the fixes.
+    name: Semgrep SAST (${{ matrix.branch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, vulnerable]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install semgrep
+      - name: Scan
+        run: |
+          semgrep scan --config p/python --config p/flask --metrics=off \
+            --json --output semgrep.json . || true
+      - name: Write job summary
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          results = json.load(open("semgrep.json"))["results"]
+          print(f"### Semgrep on `${{ matrix.branch }}`: {len(results)} finding(s)\n")
+          if results:
+              print("| Rule | File | Line | Severity |")
+              print("|---|---|---|---|")
+              for r in results:
+                  rule = r["check_id"].split(".")[-1]
+                  print(f"| {rule} | {r['path']} | {r['start']['line']} | {r['extra']['severity']} |")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-${{ matrix.branch }}
+          path: semgrep.json
+
+  zap:
+    # OWASP ZAP baseline (passive) scan of the running app on both branches.
+    name: OWASP ZAP baseline (${{ matrix.branch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, vulnerable]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Start the app (localhost only, inside the CI runner)
+        env:
+          SECRET_KEY: ci-only-not-a-real-secret
+        run: |
+          python app.py &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:5000/login > /dev/null && break; sleep 1; done
+      - name: Run ZAP baseline scan
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:5000 -r zap-report.html -J zap-report.json -I
+      - name: Write job summary
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          alerts = [a for s in json.load(open("zap/zap-report.json"))["site"] for a in s["alerts"]]
+          print(f"### ZAP baseline on `${{ matrix.branch }}`: {len(alerts)} alert type(s)\n")
+          if alerts:
+              print("| Alert | Risk |")
+              print("|---|---|")
+              for a in sorted(alerts, key=lambda a: -int(a["riskcode"])):
+                  print(f"| {a['name']} | {a['riskdesc'].split(' (')[0]} |")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-${{ matrix.branch }}
+          path: zap/

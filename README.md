@@ -1,5 +1,7 @@
 # secure-flask-lab
 
+[![CI](https://github.com/iamafrozmohd/secure-flask-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/iamafrozmohd/secure-flask-lab/actions/workflows/ci.yml)
+
 A small Flask notes app built to practice application security. Each session adds one OWASP Top 10 bug on the `vulnerable` branch, exploits it **locally**, then fixes it on `main` with a test that proves the fix.
 
 > ⚠️ **Local lab only.** The `vulnerable` branch contains intentionally insecure code. Run it only on your own machine (`127.0.0.1`). Never deploy it or expose it to a network.
