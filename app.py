@@ -163,7 +163,8 @@ def new_note():
 @app.route("/notes/<int:note_id>")
 @login_required
 def view_note(note_id):
-    # Session 4 (IDOR) works on this ownership check.
+    # FIXED (CWE-639): look the note up by ID *and* owner. Another user's
+    # note returns 404 (not 403), so attackers can't even tell it exists.
     note = get_db().execute(
         "SELECT * FROM notes WHERE id = ? AND user_id = ?",
         (note_id, session["user_id"]),
