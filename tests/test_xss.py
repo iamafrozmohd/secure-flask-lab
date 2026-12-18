@@ -33,6 +33,9 @@ def test_other_security_headers(client):
     resp = client.get("/login")
     assert resp.headers.get("X-Content-Type-Options") == "nosniff"
     assert resp.headers.get("Referrer-Policy") == "no-referrer"
+    assert "camera=()" in resp.headers.get("Permissions-Policy", "")
+    assert resp.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+    assert resp.headers.get("Cross-Origin-Resource-Policy") == "same-origin"
 
 
 def test_session_cookie_flags(client):

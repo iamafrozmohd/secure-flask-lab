@@ -44,6 +44,10 @@ def set_security_headers(resp):
     resp.headers["Content-Security-Policy"] = CSP
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    # Added after the first ZAP baseline scan (see README "Scanner results")
+    resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     return resp
 
 
@@ -225,7 +229,10 @@ def fetch():
             try:
                 # allow_redirects=False: a public URL could otherwise redirect
                 # the server to http://127.0.0.1 or 169.254.169.254.
-                resp = requests.get(url, timeout=5, allow_redirects=False)
+                # Triaged Semgrep finding (ssrf-requests): false positive. The URL
+                # is validated by check_url() above, which Semgrep's taint tracking
+                # can't see. Proven by tests/test_ssrf.py. See docs/04-ssrf.md.
+                resp = requests.get(url, timeout=5, allow_redirects=False)  # nosemgrep: python.flask.security.injection.ssrf-requests.ssrf-requests
                 if resp.is_redirect:
                     error = "Redirects are not followed."
                 else:

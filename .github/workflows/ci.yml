@@ -59,6 +59,12 @@ jobs:
         with:
           name: semgrep-${{ matrix.branch }}
           path: semgrep.json
+      - name: Fail on any finding (main only)
+        # `vulnerable` is SUPPOSED to have findings, so it only reports.
+        # On `main`, any new Semgrep finding fails the build.
+        if: matrix.branch == 'main'
+        run: |
+          python -c "import json,sys; n=len(json.load(open('semgrep.json'))['results']); print(n,'finding(s)'); sys.exit(1 if n else 0)"
 
   zap:
     # OWASP ZAP baseline (passive) scan of the running app on both branches.
