@@ -10,9 +10,10 @@ from flask import Flask, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-# Read the secret key from the environment. If it's missing, use a random
-# one for this run (logins reset when the app restarts).
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
+# VULNERABLE (CWE-798 hardcoded secret): the key that signs every session
+# cookie is written in the source code and pushed to GitHub. Anyone who reads
+# the repo can forge a cookie and log in as any user.
+app.config["SECRET_KEY"] = "dev-secret-key-123"
 DATABASE = os.environ.get("DATABASE", "lab.db")
 
 
@@ -155,8 +156,9 @@ def view_note(note_id):
 @app.route("/fetch", methods=["GET", "POST"])
 @login_required
 def fetch():
-    # WARNING: this has no URL restrictions yet. It can reach internal
-    # addresses (SSRF). Session 5 adds an allowlist and blocks private IPs.
+    # VULNERABLE (CWE-918 SSRF): the server fetches ANY URL the user gives it,
+    # including localhost, private networks and the cloud metadata address
+    # 169.254.169.254, and shows the response. It also follows redirects.
     result = error = None
     if request.method == "POST":
         try:
