@@ -16,6 +16,32 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
 DATABASE = os.environ.get("DATABASE", "lab.db")
 
 
+# Session cookie hardening (Flask already sets HttpOnly by default)
+app.config.update(SESSION_COOKIE_SAMESITE="Lax")
+
+# Content-Security-Policy: only load scripts, styles and images from this app.
+# No inline <script>, no onerror= handlers, no javascript: URLs. This is a
+# second layer of defense if output escaping is ever missed (CWE-79).
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.after_request
+def set_security_headers(resp):
+    resp.headers["Content-Security-Policy"] = CSP
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
 # ---------- Database helpers ----------
 
 def get_db():
